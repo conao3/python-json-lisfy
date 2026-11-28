@@ -1,4 +1,8 @@
-# json-lisfy
+<p align="center"><img src="docs/assets/banner.png" alt="json-lisfy: Converts JSON data into Lisp-style S-expressions in Python" width="880"></p>
+<p align="center"><strong>Converts JSON data into Lisp-style S-expressions in Python</strong></p>
+<p align="center"><a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/python-json-lisfy" alt="License"></a> <a href="https://github.com/conao3/python-json-lisfy/stargazers"><img src="https://img.shields.io/github/stars/conao3/python-json-lisfy?style=flat" alt="GitHub stars"></a></p>
+<p align="center"><a href="#installation">Installation</a> | <a href="#usage">Usage</a> | <a href="#output-format">Output Format</a> | <a href="#license">License</a></p>
+<h1>json-lisfy</h1>
 
 A Python tool that converts JSON into S-expression (Lisp-like) syntax.
 
