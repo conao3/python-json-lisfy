@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from typing import Literal, Optional
 import typing
+from typing import Literal
 
 import more_itertools
 
@@ -13,7 +13,9 @@ def skip_whitespace(input_stream: more_itertools.peekable[str]) -> None:
         next(input_stream)
 
 
-def skip_whitespace_and_ensure(input_stream: more_itertools.peekable[str], expected: str) -> None:
+def skip_whitespace_and_ensure(
+    input_stream: more_itertools.peekable[str], expected: str
+) -> None:
     skip_whitespace(input_stream)
     peek = input_stream.peek(None)
 
@@ -49,7 +51,7 @@ def peek_char(
     peek_type: None | Literal[True] | str,
     input_stream: more_itertools.peekable[str],
     eof_error_p: bool = True,
-    eof_value: Optional[str] = None,
+    eof_value: str | None = None,
     recursive_p: bool = False,
 ) -> str:
     """
