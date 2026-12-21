@@ -9,7 +9,7 @@ readme = "README.md"
 [tool.poetry.dependencies]
 python = "^3.11"
 more-itertools = "^11.2.1"
-pydantic = "^2.14.1"
+pydantic = "^2.14.4"
 
 [tool.poetry.scripts]
 json-lisfy = "json_lisfy.__main__:main"
