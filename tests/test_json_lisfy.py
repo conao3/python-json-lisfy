@@ -221,3 +221,33 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(result.stdout, '')
                 self.assertIn(diagnostic, result.stderr)
                 self.assertNotIn('Traceback', result.stderr)
+
+    def test_standard_input_rejects_undecodable_bytes(self):
+        for args in (('-',), ('--json-lines',)):
+            with self.subTest(args=args):
+                result = subprocess.run(
+                    [sys.executable, '-m', 'json_lisfy', *args],
+                    input=b'"\xff"\n',
+                    capture_output=True,
+                    env={**os.environ, 'PYTHONIOENCODING': 'utf-8:surrogateescape'},
+                    check=False,
+                    timeout=10,
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, b'')
+                self.assertIn(b"<stdin>: 'utf-8' codec can't decode", result.stderr)
+                self.assertNotIn(b'Traceback', result.stderr)
+
+    def test_repl_recovers_from_unencodable_output(self):
+        result = subprocess.run(
+            [sys.executable, '-m', 'json_lisfy'],
+            input=b'"\\u96ea"\n1\n',
+            capture_output=True,
+            env={**os.environ, 'PYTHONIOENCODING': 'ascii'},
+            check=False,
+            timeout=10,
+        )
+        self.assertEqual(result.returncode, 0)
+        self.assertIn(b'(int nil 1)', result.stdout)
+        self.assertIn(b"'ascii' codec can't encode", result.stderr)
+        self.assertNotIn(b'Traceback', result.stderr)

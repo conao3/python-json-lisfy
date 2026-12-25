@@ -1,4 +1,5 @@
 import argparse
+import io
 import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path
@@ -17,12 +18,10 @@ def _repl() -> int:
 
         try:
             value = rep.rep(text)
-        except ReaderError as exc:
+            if value is not None:
+                print(value)
+        except (ReaderError, UnicodeEncodeError) as exc:
             print(f'json-lisfy: {exc}', file=sys.stderr)
-            continue
-
-        if value is not None:
-            print(value)
 
 
 def _convert_lines(lines: Iterable[str], source: str) -> None:
@@ -76,6 +75,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     source = '<stdin>' if filename == '-' else filename
     try:
         if filename == '-':
+            # C and POSIX locales default to surrogateescape, which hides bad bytes.
+            if isinstance(sys.stdin, io.TextIOWrapper) and sys.stdin.errors != 'strict':
+                sys.stdin.reconfigure(errors='strict')
             _convert_stream(sys.stdin, source, args.json_lines)
         else:
             with Path(filename).open(encoding='utf-8') as stream:
