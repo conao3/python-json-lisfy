@@ -1,15 +1,36 @@
 import argparse
+import contextlib
 import io
+import re
 import sys
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TextIO
 
 from . import rep
 from .types import ReaderError
 
+_ESCAPED_BYTE = re.compile(r'[\udc80-\udcff]')
+
+
+def _escape_bad_bytes(stream: io.TextIOWrapper) -> None:
+    """Defer decoding errors so that one bad line cannot discard its neighbors."""
+    # A stream that has already been read keeps its original error handler.
+    with contextlib.suppress(io.UnsupportedOperation):
+        stream.reconfigure(errors='surrogateescape')
+
+
+def _check_bad_bytes(line: str, stream: TextIO) -> None:
+    """Raise the UnicodeDecodeError that _escape_bad_bytes deferred."""
+    if isinstance(stream, io.TextIOWrapper) and _ESCAPED_BYTE.search(line):
+        line.encode(stream.encoding, 'surrogateescape').decode(stream.encoding)
+
 
 def _repl() -> int:
+    strict = isinstance(sys.stdin, io.TextIOWrapper) and sys.stdin.errors == 'strict'
+    if strict:
+        _escape_bad_bytes(sys.stdin)
+
     while True:
         try:
             text = input('json-lisfy> ')
@@ -17,19 +38,27 @@ def _repl() -> int:
             return 0
 
         try:
+            if strict:
+                _check_bad_bytes(text, sys.stdin)
             value = rep.rep(text)
             if value is not None:
                 print(value)
-        except (ReaderError, UnicodeEncodeError) as exc:
+        except (ReaderError, UnicodeError) as exc:
             print(f'json-lisfy: {exc}', file=sys.stderr)
 
 
-def _convert_lines(lines: Iterable[str], source: str) -> None:
-    for line_number, line in enumerate(lines, start=1):
+def _convert_lines(stream: TextIO, source: str) -> None:
+    if isinstance(stream, io.TextIOWrapper):
+        _escape_bad_bytes(stream)
+
+    for line_number, line in enumerate(stream, start=1):
         try:
+            _check_bad_bytes(line, stream)
             value = rep.rep(line)
         except ReaderError as exc:
             raise ReaderError(f'{source}:{line_number}: {exc}') from exc
+        except UnicodeDecodeError as exc:
+            raise ReaderError(f'{source}: {exc} (line {line_number})') from exc
 
         if value is not None:
             print(value)

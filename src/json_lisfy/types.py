@@ -1,5 +1,5 @@
 import json
-from typing import Literal
+from typing import Any, Literal
 
 import pydantic
 
@@ -17,12 +17,26 @@ class ReaderError(LisfyError):
 ## Values
 
 
+def _hash(value: Any) -> int:
+    """Hash plain containers by content so that equal values hash equally."""
+    if isinstance(value, dict):
+        return hash(frozenset((key, _hash(item)) for key, item in value.items()))
+    if isinstance(value, list):
+        return hash(tuple(_hash(item) for item in value))
+    try:
+        return hash(value)
+    except TypeError:
+        return 0  # Subclass fields may hold any unhashable type.
+
+
 class Value(pydantic.BaseModel):
     def lisfy(self, minify: bool = False) -> str:
         raise NotImplementedError
 
     def __hash__(self) -> int:
-        return str(self.__dict__).__hash__()
+        state = self.__dict__
+        fields = type(self).__pydantic_fields__
+        return hash(tuple([_hash(state.get(name)) for name in fields]))
 
 
 class ValueObject(Value):

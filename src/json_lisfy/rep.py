@@ -1,3 +1,5 @@
+import json
+
 import more_itertools
 
 from . import reader, types
@@ -5,6 +7,13 @@ from . import reader, types
 
 def read(x: str) -> types.Value | None:
     """Read one complete JSON document, or return None for blank input."""
+    if type(x) is str and x.startswith('"'):
+        # Decode a whole string at once; the reader below diagnoses failures.
+        try:
+            return types.ValueString(value=json.loads(x))
+        except json.JSONDecodeError:
+            pass
+
     stream = more_itertools.peekable(x)
     if reader.peek_token(stream) is None:
         return None

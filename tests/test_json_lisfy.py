@@ -8,7 +8,13 @@ from tempfile import TemporaryDirectory
 import more_itertools
 
 from json_lisfy import reader, rep
-from json_lisfy.types import ReaderError, ValueInteger, ValueString, ValueSymbol
+from json_lisfy.types import (
+    ReaderError,
+    Value,
+    ValueInteger,
+    ValueString,
+    ValueSymbol,
+)
 
 
 class ConversionTests(unittest.TestCase):
@@ -55,6 +61,41 @@ class ConversionTests(unittest.TestCase):
             r'(object nil (item nil (str nil "a") (int nil 2)) (item nil (str nil "b") (int nil 3)) '
             r'(item nil (str nil "a\"b") (int nil 4)))',
         )
+
+    def test_equal_values_share_a_hash(self):
+        for left, right in [
+            ('0.0', '-0.0'),
+            ('{"a": 1, "b": [0.0]}', '{"b": [-0.0], "a": 1}'),
+            ('[{"a": 1, "b": 2}]', '[{"b": 2, "a": 1}]'),
+        ]:
+            with self.subTest(left=left, right=right):
+                self.assertEqual(rep.read(left), rep.read(right))
+                self.assertIn(rep.read(right), {rep.read(left)})
+
+    def test_subclasses_with_unhashable_fields_remain_hashable(self):
+        class Tagged(Value):
+            tags: set[str]
+
+        self.assertIn(Tagged(tags={'a', 'b'}), {Tagged(tags={'b', 'a'})})
+
+    def test_whole_strings_match_the_streaming_reader(self):
+        for source in ('"a"', '"a" \t\r\n', r'"\u00e9\n"', r'"\ud800"'):
+            with self.subTest(source=source):
+                stream = more_itertools.peekable(source)
+                self.assertEqual(rep.read(source), reader.read(stream))
+
+        for source, message in [
+            ('"a" 1', 'Unexpected trailing data'),
+            ('"a"\u00a0', 'Unexpected trailing data'),
+            (r'"\q"', 'Invalid JSON string'),
+            ('"a\nb"', 'Invalid JSON string'),
+            ('"a', 'Unterminated JSON string'),
+        ]:
+            with (
+                self.subTest(source=source),
+                self.assertRaisesRegex(ReaderError, message),
+            ):
+                rep.read(source)
 
     def test_blank_input_keeps_library_contract(self):
         for source in ('', ' \n\t\r'):
@@ -236,6 +277,37 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 1)
                 self.assertEqual(result.stdout, b'')
                 self.assertIn(b"<stdin>: 'utf-8' codec can't decode", result.stderr)
+                self.assertNotIn(b'Traceback', result.stderr)
+
+    def test_undecodable_line_does_not_discard_its_neighbors(self):
+        source = b'1\n\n"\xff"\n2\n'
+        fixture = self.fixtures / 'records.jsonl'
+        fixture.write_bytes(source)
+        prompt = b'json-lisfy> '
+
+        for args, returncode, stdout, location in [
+            (
+                (),
+                0,
+                [prompt + b'(int nil 1)', prompt * 3 + b'(int nil 2)', prompt],
+                b'',
+            ),
+            (('--json-lines',), 1, [b'(int nil 1)'], b'(line 3)'),
+            (('--json-lines', str(fixture)), 1, [b'(int nil 1)'], b'(line 3)'),
+        ]:
+            with self.subTest(args=args):
+                result = subprocess.run(
+                    [sys.executable, '-m', 'json_lisfy', *args],
+                    input=source,
+                    capture_output=True,
+                    env={**os.environ, 'PYTHONIOENCODING': 'utf-8:strict'},
+                    check=False,
+                    timeout=10,
+                )
+                self.assertEqual(result.returncode, returncode)
+                self.assertEqual(result.stdout.splitlines(), stdout)
+                self.assertIn(b"'utf-8' codec can't decode byte 0xff", result.stderr)
+                self.assertIn(location, result.stderr)
                 self.assertNotIn(b'Traceback', result.stderr)
 
     def test_repl_recovers_from_unencodable_output(self):
