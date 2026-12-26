@@ -1,0 +1,68 @@
+Project-defined public declarations. Inherited Pydantic members omitted.
+CLI json-lisfy / python -m json_lisfy [-h] [--json-lines] [file]
+No file starts the REPL. A dash selects stdin. JSON Lines defaults to stdin.
+
+src/json_lisfy/__init__.py
+
+src/json_lisfy/__main__.py
+def main(argv: Sequence[str] | None=None) -> int:
+
+src/json_lisfy/reader.py
+JSON_WHITESPACE = ' \t\r\n'
+def peek_token(input_stream: more_itertools.peekable[str]) -> str | None:
+def read_string(input_stream: more_itertools.peekable[str]) -> types.ValueString:
+def read_number(input_stream: more_itertools.peekable[str]) -> types.ValueInteger | types.ValueFloat:
+def read_symbol(input_stream: more_itertools.peekable[str]) -> types.ValueSymbol:
+def read_object(input_stream: more_itertools.peekable[str]) -> types.ValueObject:
+def read_array(input_stream: more_itertools.peekable[str]) -> types.ValueArray:
+def read(input_stream: more_itertools.peekable[str], eof_error_p: bool=True, eof_value: types.Value | None=None, recursive_p: bool=False) -> types.Value:
+
+src/json_lisfy/rep.py
+def read(x: str) -> types.Value | None:
+def eval(x: types.Value | None) -> types.Value | None:
+def print(x: types.Value | None) -> str | None:
+def rep(x: str) -> str | None:
+
+src/json_lisfy/subr/__init__.py
+from . import itertools as itertools
+from . import reader as reader
+from . import subr as subr
+
+src/json_lisfy/subr/itertools.py
+T = typing.TypeVar('T')
+def takewhile_inclusive(pred: Callable[[T], bool], peekable: more_itertools.peekable[T]) -> Iterable[T]:
+
+src/json_lisfy/subr/reader.py
+def skip_whitespace(input_stream: more_itertools.peekable[str]) -> None:
+def skip_whitespace_and_ensure(input_stream: more_itertools.peekable[str], expected: str) -> None:
+def ensure_char(ensure_char: str, input_stream: more_itertools.peekable[str], eof_error_p: bool=True, recursive_p: bool=False) -> None:
+def peek_char(peek_type: None | Literal[True] | str, input_stream: more_itertools.peekable[str], eof_error_p: bool=True, eof_value: str | None=None, recursive_p: bool=False) -> str:
+
+src/json_lisfy/subr/subr.py
+T = typing.TypeVar('T')
+def trap(fn: Callable[[], T]) -> tuple[T, None] | tuple[None, Exception]:
+
+src/json_lisfy/types.py
+class LisfyError(Exception):
+class ReaderError(LisfyError):
+class Value(pydantic.BaseModel):
+    def lisfy(self, minify: bool=False) -> str:
+    def __hash__(self) -> int:
+class ValueObject(Value):
+    value: dict[Value, Value]
+    def lisfy(self, minify: bool=False) -> str:
+class ValueArray(Value):
+    value: list[Value]
+    def lisfy(self, minify: bool=False) -> str:
+class ValueString(Value):
+    value: str
+    def lisfy(self, minify: bool=False) -> str:
+class ValueInteger(Value):
+    value: int
+    def lisfy(self, minify: bool=False) -> str:
+class ValueFloat(Value):
+    value: float
+    def lisfy(self, minify: bool=False) -> str:
+class ValueSymbol(Value):
+    value: Literal['EOF', 'null', 'true', 'false']
+    def lisfy(self, minify: bool=False) -> str:
